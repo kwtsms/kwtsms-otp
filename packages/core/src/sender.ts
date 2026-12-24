@@ -19,6 +19,8 @@ export interface SmsSender {
   send(mobile: string, message: string): Promise<SendOutcome>;
 }
 
+/** Same as package.json (a test compares them); sent in the User-Agent. */
+export const VERSION = "0.1.1";
 export const SHARED_SENDER_ID = "KWT-SMS";
 
 export interface KwtSenderOptions {
@@ -41,7 +43,7 @@ export function createKwtSender(options: KwtSenderOptions): SmsSender {
     senderId,
     testMode: !live,
     logFile: "", // the library would log message text (the code)
-    appName: "kwtsms-otp",
+    appName: `kwtsms-otp/${VERSION}`,
   });
   return {
     async send(mobile, message) {
