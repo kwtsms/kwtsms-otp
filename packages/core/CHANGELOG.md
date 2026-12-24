@@ -1,9 +1,9 @@
 # Changelog
 
-## [Unreleased] - 0.1.1
+## [0.1.1] - 2026-12-27
 
-- Requests refused by the per-IP or per-number limit no longer count toward the daily cap.
-- API calls name the package version; kwtsms client 0.7.1.
+- Bug fixes.
+- API calls name the package version. kwtsms client 0.7.1.
 
 ## [0.1.0] - 2026-11-16
 
