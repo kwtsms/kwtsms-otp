@@ -124,11 +124,13 @@ export function createOtp(o: OtpOptions): Otp {
       const t = now();
       const phone = p.digits;
 
+      // The caller's own limits come first, the shared daily count last: a refused request must not use
+      // up the daily cap, or hold another person's number in cooldown.
+      if ((await store.incr(`ip:${req.ip ?? "unknown"}`, 3600, t)) > perIp) return { ok: false, reason: "LIMIT" };
       if (cooldown > 0 && (await store.incr(`cd:${phone}`, cooldown, t)) > 1) return { ok: false, reason: "COOLDOWN" };
+      if ((await store.incr(`ph:${phone}`, 3600, t)) > perPhone) return { ok: false, reason: "LIMIT" };
       const day = new Date(t).toISOString().slice(0, 10);
       if ((await store.incr(`day:${day}`, 86400, t)) > dailyCap) return { ok: false, reason: "LIMIT" };
-      if ((await store.incr(`ip:${req.ip ?? "unknown"}`, 3600, t)) > perIp) return { ok: false, reason: "LIMIT" };
-      if ((await store.incr(`ph:${phone}`, 3600, t)) > perPhone) return { ok: false, reason: "LIMIT" };
 
       const code = generateCode(len);
       const salt = randomHex(16);

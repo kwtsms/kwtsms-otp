@@ -6,13 +6,13 @@ AUTHOR:    M Alhassoun
 WHAT:      Core flow on the memory store and on the libsql store: hash, expiry, attempts, cooldown, caps, allowlist, fail closed, log hygiene.
 WHY:       The behaviours in the design must hold on every store, with no network and no SMS.
 */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOtp, MemoryStore, type OtpOptions, type OtpStore, type SmsSender } from "../src/index";
 import { LibsqlStore } from "../src/libsql";
-import { createKwtSender } from "../src/sender";
+import { createKwtSender, VERSION } from "../src/sender";
 
 const PHONE = "96551234567";
 const dir = mkdtempSync(join(tmpdir(), "kwtsms-otp-"));
@@ -136,6 +136,14 @@ describe.each(stores)("core on the %s store", (_name, mk) => {
     expect((await otp.send({ phone: "96550000098", ip: "2.2.2.2" })).ok).toBe(true);
   });
 
+  it("one address over its limit does not use the daily cap or hold numbers in cooldown", async () => {
+    const { otp, sent } = setup({ dailyCap: 20 });
+    for (let i = 0; i < 100; i++) await otp.send({ phone: `965512340${String(i).padStart(2, "0")}`, ip: "1.1.1.1" });
+    expect(sent).toHaveLength(10);
+    expect((await otp.send({ phone: "96551234099", ip: "2.2.2.2" })).ok).toBe(true);
+    expect((await otp.send({ phone: PHONE, ip: "2.2.2.2" })).ok).toBe(true);
+  });
+
   it("global daily cap works as a kill switch (0 blocks everything)", async () => {
     const off = setup({ dailyCap: 0 });
     expect(await off.otp.send({ phone: PHONE })).toEqual({ ok: false, reason: "LIMIT" });
@@ -217,4 +225,8 @@ describe("log hygiene", () => {
     expect(all).not.toContain(PHONE);
     expect(all).not.toContain("your code");
   });
+});
+
+it("VERSION equals package.json", () => {
+  expect(VERSION).toBe(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
 });
